@@ -1,0 +1,246 @@
+
+<style>
+  .pokemon-card {
+    background: var(--color-background-primary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-lg);
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+  .pokemon-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+  }
+  .pokemon-header:hover { background: var(--color-background-secondary); }
+  .pokemon-sprite {
+    width: 52px;
+    height: 52px;
+    image-rendering: pixelated;
+    flex-shrink: 0;
+  }
+  .pokemon-info { flex: 1; }
+  .pokemon-name {
+    font-size: 17px;
+    font-weight: 500;
+    color: var(--color-text-primary);
+    margin: 0 0 3px;
+  }
+  .pokemon-type {
+    font-size: 12px;
+    padding: 2px 9px;
+    border-radius: 99px;
+    display: inline-block;
+    font-weight: 500;
+  }
+  .chevron {
+    font-size: 18px;
+    color: var(--color-text-secondary);
+    transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+    flex-shrink: 0;
+  }
+  .chevron.open { transform: rotate(180deg); }
+  .moves-container {
+    overflow: hidden;
+    transition: height 0.35s cubic-bezier(0.4,0,0.2,1);
+    height: 0;
+  }
+  .moves-inner {
+    padding: 0 18px 14px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .move-card {
+    border-radius: var(--border-radius-md);
+    padding: 10px 13px;
+    border: 0.5px solid var(--color-border-tertiary);
+  }
+  .move-name {
+    font-size: 14px;
+    font-weight: 500;
+    margin: 0 0 2px;
+  }
+  .move-meta {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    margin: 0;
+    display: flex;
+    gap: 10px;
+  }
+  .move-meta span { display: flex; align-items: center; gap: 3px; }
+  .divider {
+    height: 0.5px;
+    background: var(--color-border-tertiary);
+    margin: 0 18px;
+  }
+  h2.sr-only { position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0); }
+  .page-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin: 0 0 16px;
+    padding-top: 4px;
+  }
+</style>
+
+<h2 class="sr-only">Pokémon move dropdowns powered by Pretext for smooth accordion animation</h2>
+<p class="page-title">Pokédex — move list</p>
+
+<div id="pokedex"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@chenglou/pretext/dist/index.umd.js"></script>
+<script>
+const pokemon = [
+  {
+    name: 'Charizard',
+    number: 6,
+    type: 'Fire / Flying',
+    typeColor: { bg: '#FAECE7', text: '#993C1D', border: '#F0997B' },
+    sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/6.png',
+    moves: [
+      { name: 'Flamethrower', type: 'Fire', power: 90, pp: 15 },
+      { name: 'Dragon Claw',  type: 'Dragon', power: 80, pp: 15 },
+      { name: 'Air Slash',    type: 'Flying', power: 75, pp: 15 },
+      { name: 'Fire Blast',   type: 'Fire', power: 110, pp: 5 },
+    ]
+  },
+  {
+    name: 'Blastoise',
+    number: 9,
+    type: 'Water',
+    typeColor: { bg: '#E6F1FB', text: '#185FA5', border: '#85B7EB' },
+    sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/9.png',
+    moves: [
+      { name: 'Surf',         type: 'Water', power: 90, pp: 15 },
+      { name: 'Ice Beam',     type: 'Ice', power: 90, pp: 10 },
+      { name: 'Hydro Pump',   type: 'Water', power: 110, pp: 5 },
+      { name: 'Flash Cannon', type: 'Steel', power: 80, pp: 10 },
+    ]
+  },
+  {
+    name: 'Venusaur',
+    number: 3,
+    type: 'Grass / Poison',
+    typeColor: { bg: '#EAF3DE', text: '#3B6D11', border: '#97C459' },
+    sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/3.png',
+    moves: [
+      { name: 'Solar Beam',   type: 'Grass', power: 120, pp: 10 },
+      { name: 'Sludge Bomb',  type: 'Poison', power: 90, pp: 10 },
+      { name: 'Petal Blizzard', type: 'Grass', power: 90, pp: 15 },
+      { name: 'Earthquake',   type: 'Ground', power: 100, pp: 10 },
+    ]
+  }
+];
+
+const moveTypeColors = {
+  Fire:   { bg:'#FAECE7', text:'#993C1D' },
+  Water:  { bg:'#E6F1FB', text:'#185FA5' },
+  Grass:  { bg:'#EAF3DE', text:'#3B6D11' },
+  Flying: { bg:'#E6F1FB', text:'#185FA5' },
+  Dragon: { bg:'#EEEDFE', text:'#3C3489' },
+  Ice:    { bg:'#E1F5EE', text:'#0F6E56' },
+  Steel:  { bg:'#D3D1C7', text:'#444441' },
+  Poison: { bg:'#FBEAF0', text:'#993556' },
+  Ground: { bg:'#FAEEDA', text:'#854F0B' },
+};
+
+const container = document.getElementById('pokedex');
+const openStates = {};
+
+function measureAndAnimate(movesContainer, movesInner, open) {
+  if (open) {
+    let targetH;
+    if (window.pretext) {
+      const { prepare, layout } = window.pretext;
+      try {
+        const font = '14px sans-serif';
+        let maxH = 0;
+        movesInner.querySelectorAll('.move-name').forEach(el => {
+          const p = prepare(el.textContent, font);
+          const { height } = layout(p, el.offsetWidth || 180, 20);
+          if (height > maxH) maxH = height;
+        });
+        targetH = maxH > 0
+          ? Math.round(maxH * 2 + 14 + 14 + 8 + 14)
+          : movesInner.scrollHeight;
+      } catch(e) {
+        targetH = movesInner.scrollHeight;
+      }
+    } else {
+      targetH = movesInner.scrollHeight;
+    }
+    movesContainer.style.height = targetH + 'px';
+  } else {
+    movesContainer.style.height = '0px';
+  }
+}
+
+pokemon.forEach((p, i) => {
+  openStates[i] = false;
+
+  const card = document.createElement('div');
+  card.className = 'pokemon-card';
+
+  const header = document.createElement('div');
+  header.className = 'pokemon-header';
+  header.setAttribute('role', 'button');
+  header.setAttribute('aria-expanded', 'false');
+  header.innerHTML = `
+    <img class="pokemon-sprite" src="${p.sprite}" alt="${p.name}" />
+    <div class="pokemon-info">
+      <p class="pokemon-name">${p.name}</p>
+      <span class="pokemon-type" style="background:${p.typeColor.bg};color:${p.typeColor.text};border:0.5px solid ${p.typeColor.border}">${p.type}</span>
+    </div>
+    <i class="ti ti-chevron-down chevron" aria-hidden="true"></i>
+  `;
+
+  const divider = document.createElement('div');
+  divider.className = 'divider';
+  divider.style.display = 'none';
+
+  const movesContainer = document.createElement('div');
+  movesContainer.className = 'moves-container';
+
+  const movesInner = document.createElement('div');
+  movesInner.className = 'moves-inner';
+
+  p.moves.forEach(move => {
+    const tc = moveTypeColors[move.type] || { bg:'#F1EFE8', text:'#5F5E5A' };
+    const mc = document.createElement('div');
+    mc.className = 'move-card';
+    mc.style.background = tc.bg;
+    mc.style.borderColor = tc.bg;
+    mc.innerHTML = `
+      <p class="move-name" style="color:${tc.text}">${move.name}</p>
+      <p class="move-meta">
+        <span><i class="ti ti-bolt" aria-hidden="true"></i>${move.power} pwr</span>
+        <span><i class="ti ti-refresh" aria-hidden="true"></i>${move.pp} pp</span>
+      </p>
+    `;
+    movesInner.appendChild(mc);
+  });
+
+  movesContainer.appendChild(movesInner);
+  card.appendChild(header);
+  card.appendChild(divider);
+  card.appendChild(movesContainer);
+  container.appendChild(card);
+
+  header.addEventListener('click', () => {
+    openStates[i] = !openStates[i];
+    const open = openStates[i];
+    const chevron = header.querySelector('.chevron');
+    chevron.classList.toggle('open', open);
+    header.setAttribute('aria-expanded', String(open));
+    divider.style.display = open ? 'block' : 'none';
+    measureAndAnimate(movesContainer, movesInner, open);
+  });
+});
+</script>
